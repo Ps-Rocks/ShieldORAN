@@ -38,7 +38,7 @@ def record_to_row(rec, res, blocked):
 
 
 def run_dashboard():
-    st.title('ShieldORAN – Real-time DDoS Detection Demo')
+    st.title('SentinelRAN – Real-time DDoS Detection')
     rf_path, iso_path, best_path = load_model_paths()
     if not rf_path or not iso_path:
         st.warning('Models not found. Please train models with `python src/train_model.py` first.')

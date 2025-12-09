@@ -1,13 +1,13 @@
-# ShieldORAN – Project: Real-Time DDoS Detection (Tech-Layman Guide)
+# SentinelRAN – Project: Real-Time DDoS Detection (Tech-Layman Guide)
 
 This document explains what this repository does and how you (a technically-minded non-specialist) can use it to experiment with real-time DDoS detection for O-RAN-style networks.
 
 ## TL;DR (Short summary) ✅
 - This repo is a prototype: it simulates network traffic, learns models to spot suspicious traffic (DDoS attacks), and visualizes the results in a real-time dashboard.
 - It includes three main parts:
-  1. Traffic Simulator: creates realistic-looking network traffic (normal + attack scenarios).
-  2. ML Detection Engine: trains models to classify traffic as normal or attack (Random Forest, Isolation Forest, LSTM stub).
-  3. Dashboard: a Streamlit user interface that streams traffic, shows detections, and simulates mitigation (blocking attacker IPs).
+  1. **Traffic Simulator**: creates realistic-looking network traffic (normal + attack scenarios).
+  2. **ML Detection Engine**: trains models to classify traffic as normal or attack (Random Forest, Isolation Forest, LSTM stub).
+  3. **Dashboard**: a Streamlit user interface that streams traffic, shows detections, and simulates mitigation (blocking attacker IPs).
 
 ## What exactly is this? (Explained in layman + low-level tech)
 - Think of it as a small observability and decision-making lab for network security.
@@ -15,9 +15,9 @@ This document explains what this repository does and how you (a technically-mind
   - The ML Detector looks at those metrics and decides whether something looks like a DDoS attack.
   - The Dashboard shows the traffic in (near) real-time and lets you visualize and simulate mitigation: blocking IPs flagged as malicious.
 - Models:
-  - RandomForest (it's a supervised classifier — needs labeled data to learn what an attack *looks like*).
-  - IsolationForest (unsupervised anomaly detection — it learns typical "normal" behavior, and anything unusual becomes suspect).
-  - LSTM (optional): a basic sequential model to catch patterns over time (good for time-series behaviour).
+  - **RandomForest** (supervised classifier — needs labeled data to learn what an attack *looks like*).
+  - **IsolationForest** (unsupervised anomaly detection — it learns typical "normal" behavior, and anything unusual becomes suspect).
+  - **LSTM** (optional): a basic sequential model to catch patterns over time (good for time-series behaviour).
 - Explainability: We use SHAP to show *why* the model flagged a record as suspicious.
 - Outputs and metrics: we compute accuracy, precision, recall, F1-score, false-positive-rate (FPR), and detection latency (how long predictions take).
 
@@ -90,12 +90,12 @@ Global controls on the sidebar:
 - If an IP is predicted as attack, the dashboard simulates blocking it (adds to blocklist). This is purely demonstrative; it does not modify system firewall rules.
 
 ## Metrics and how to interpret them 📈
-- Accuracy — overall hit rate (can be misleading with highly imbalanced datasets; don't rely on it alone).
-- Precision — of the items flagged as attack, how many were actually attacks (low precision -> many false alarms).
-- Recall — of all actual attacks, how many were caught (low recall -> missed threats).
-- F1-score — harmonic mean of precision and recall; balances both.
-- False Positive Rate (FPR) — percent of normal samples incorrectly flagged as attack.
-- Latency — average time taken for the detector to output a prediction.
+- **Accuracy** — overall hit rate (can be misleading with highly imbalanced datasets; don't rely on it alone).
+- **Precision** — of the items flagged as attack, how many were actually attacks (low precision -> many false alarms).
+- **Recall** — of all actual attacks, how many were caught (low recall -> missed threats).
+- **F1-score** — harmonic mean of precision and recall; balances both.
+- **False Positive Rate (FPR)** — percent of normal samples incorrectly flagged as attack.
+- **Latency** — average time taken for the detector to output a prediction.
 
 Trade-offs to note:
 - If you try to maximize recall (catch all attacks), you may increase false alarms (lower precision).
@@ -133,7 +133,7 @@ You can find them by searching the dataset name + the organization. Many are ava
 ### Converting PCAPs/Flows to our format
 Our pipeline expects CSV rows with these columns (like the generator output):
 
-timestamp, src_ip, packet_rate, bytes_sec, mean_pkt_size, protocol, cell_id, ue_id, num_connections, is_attack, attack_type
+`timestamp`, `src_ip`, `packet_rate`, `bytes_sec`, `mean_pkt_size`, `protocol`, `cell_id`, `ue_id`, `num_connections`, `is_attack`, `attack_type`
 
 If your dataset is PCAP or flow logs, you can convert using tools such as:
 - Zeek (Bro) — `conn.log` offers per-connection metrics
@@ -158,7 +158,7 @@ zeek -r capture.pcap
    - `is_attack` = if your dataset contains labels or if the time-window is known to contain attacks; else set to 0/unknown and use unsupervised detection
    - `attack_type` = if your dataset provides labels (e.g., `syn_flood`, `udp_flood`), set accordingly
 
-Example `zeek_to_shieldoran.py` pseudo code snippet:
+Example `zeek_to_sentinelran.py` pseudo code snippet:
 ```python
 import pandas as pd
 
@@ -232,14 +232,12 @@ To request this script, open an issue or submit a pull request proposing the con
 
 ## What exactly is being trained and how (Plain-language walkthrough)
 
-If you're unsure what this project actually trains and why, here’s a plain-language explanation of the steps you just performed or will perform when running the demo.
-
-1) The data (rows) — what each line means
+1) **The data (rows) — what each line means**
 - Each row in `data/traffic.csv` is a short time snapshot for a single source IP (e.g., what happened for IP X between time T and T+1s).
 - Fields like `packet_rate` and `bytes_sec` describe how busy that IP was in that snapshot. `num_connections` is the number of distinct IPs/ports that same IP contacted in the period.
 - `is_attack` is a label (0 = normal, 1 = attack) if you are using synthetic or labeled real data; otherwise leave it blank and use unsupervised approaches.
 
-2) The features — what the model actually sees
+2) **The features — what the model actually sees**
 - The pipeline transforms raw fields into numeric features that machine learning models can use. For example:
   - `packet_rate` (packets per second) — high values can indicate volumetric attacks.
   - `bytes_sec` — how many bytes were transferred per second.
@@ -247,29 +245,29 @@ If you're unsure what this project actually trains and why, here’s a plain-lan
   - `is_tcp` (derived) — whether the protocol is TCP; different attacks use different protocols.
   - `bytes_per_packet` (derived) — a ratio, often lighter-weight attacks change this metric.
 
-3) The models you train — what they learn
-- RandomForest (supervised): if you have labeled data, this model learns patterns that were labeled as `is_attack=1`. It’s straightforward and good for tabular features.
-- IsolationForest (unsupervised): if you don’t have labels, this model learns the “shape” of normal behavior and flags unusual rows by how isolated they are from normal.
-- LSTM (optional): if your detection needs to see time sequences (e.g., patterns spaced over a few seconds), LSTMs learn temporal correlations.
+3) **The models you train — what they learn**
+- **RandomForest** (supervised): if you have labeled data, this model learns patterns that were labeled as `is_attack=1`. It’s straightforward and good for tabular features.
+- **IsolationForest** (unsupervised): if you don’t have labels, this model learns the “shape” of normal behavior and flags unusual rows by how isolated they are from normal.
+- **LSTM** (optional): if your detection needs to see time sequences (e.g., patterns spaced over a few seconds), LSTMs learn temporal correlations.
 
-4) The training workflow — what the commands do
+4) **The training workflow — what the commands do**
 - Generate data: `python src/traffic_generator.py --n_samples 5000 --attack_ratio 0.12` creates synthetic snapshots with both normal and attack rows.
 - Train: `python src/train_model.py --input data/traffic.csv --output models/` will train RandomForest & IsolationForest and save them to `models/`.
 - Evaluate: `python src/evaluate.py` computes ROC curves, AUCs, and saves `models/roc.png`. This helps you compare model quality.
 - Inspect: `python src/infer_demo.py --csv data/traffic.csv` runs inference using saved models and prints detection stats.
 
-5) What the models are learning in plain words
+5) **What the models are learning in plain words**
 - The RandomForest learns to map combinations of input features to the `is_attack` label: it’s learning rules like “if packet_rate is above X and number of connections is above Y then this is probably an attack.”
 - The IsolationForest learns what normal data looks like and assigns high anomaly scores to anything that deviates a lot (useful for novel attacks).
 
-6) Metrics — how to tell if the model is any good
-- Precision = Of the times the model predicted attack, how many predictions were correct. High precision means fewer false alarms.
-- Recall = Of the actual attack rows, how many the model detected. High recall means fewer missed attacks.
-- F1 = Balance between precision and recall.
-- FPR (False Positive Rate) = The fraction of normal traffic misclassified as attack — lower is better to avoid unnecessary mitigation.
-- Latency = Time it takes the model to make a decision (important for real-time systems).
+6) **Metrics — how to tell if the model is any good**
+- **Precision** = Of the times the model predicted attack, how many predictions were correct. High precision means fewer false alarms.
+- **Recall** = Of the actual attack rows, how many the model detected. High recall means fewer missed attacks.
+- **F1** = Balance between precision and recall.
+- **FPR (False Positive Rate)** = The fraction of normal traffic misclassified as attack — lower is better to avoid unnecessary mitigation.
+- **Latency** = Time it takes the model to make a decision (important for real-time systems).
 
-7) If you are clueless — simple next steps to try and learn
+7) **If you are curious — simple next steps to try and learn**
 - Run the generator to create a small dataset, open `data/traffic.csv`, and examine a few rows: this helps build intuition.
   ```bash
   python src/traffic_generator.py --n_samples 100 --attack_ratio 0.12
@@ -284,22 +282,16 @@ If you're unsure what this project actually trains and why, here’s a plain-lan
   streamlit run src/app.py
   ```
 
-8) How to improve from here
+8) **How to improve from here**
 - If the model has too many false positives, improve precision by adding more features (rolling averages, per-cell aggregates) or tuning class weights.
 - If the model misses attacks (low recall), ensure the training set contains enough attack examples or try ensemble approaches.
 - If you need temporal detection, try the LSTM pipeline for windowed sequences.
 
-A demonstration example is available on request: the repository can show a single example row, explain why the model flagged it (via SHAP), and show how changing features alters the label.
-
-## Troubleshooting & common errors ⚠️
-- Streamlit duplicate button ID error: Make sure widgets use unique `key` values (the current app assigns keys properly). If you add new controls, pass `key` to the widget.
-- Deprecations: Streamlit 'use_container_width' is deprecated; `width='stretch'` has been used.
-- Failing venv creation: ensure `python3-venv` is installed on Linux systems: `sudo apt install python3-venv`.
-- Missing libraries (pandas, numpy, scikit-learn, etc.): install via `pip install -r requirements.txt` from the workspace.
-
-### Representation & provenance (important note)
-- This repository contains code and documentation for a prototype system. It is important to represent the origin and authorship of code and documentation accurately. If edits were performed by collaborators or automated tools, adjust `README.md` and `CONTRIBUTING.md` to describe collaboration and the roles involved as appropriate.
-- If you are the repository owner and choose to claim authorship or contribute edits, make sure you comply with any institutional or licensing policies that apply to your project.
+## Troubleshooting & Common Errors ⚠️
+- **Streamlit duplicate button ID error**: Make sure widgets use unique `key` values (the current app assigns keys properly). If you add new controls, pass `key` to the widget.
+- **Deprecations**: Streamlit 'use_container_width' is deprecated; `width='stretch'` has been used.
+- **Failing venv creation**: ensure `python3-venv` is installed on Linux systems: `sudo apt install python3-venv`.
+- **Missing libraries**: install via `pip install -r requirements.txt` from the workspace.
 
 ## Next steps and recommended reading 📚
 - If you want to continue experimenting, try:
@@ -310,11 +302,3 @@ A demonstration example is available on request: the repository can show a singl
   - RandomForest tutorial: scikit-learn documentation.
   - Isolation Forest (unsupervised): scikit-learn docs and anomalous detection blogs.
   - SHAP explainability: shap docs & tutorials.
-
----
-Available enhancement options:
-1. Add a step-by-step guide for productionizing model updates (CI workflow that re-trains models).
-2. Add additional attack patterns and evaluate detection performance by attack type.
-3. Add an "Explainability" tab in the dashboard showing detailed SHAP visualizations for flagged records.
-
-To request any of the above enhancements, open a GitHub issue or submit a pull request with changes. 
